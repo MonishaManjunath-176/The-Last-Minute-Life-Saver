@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return true;
+    }
+
+    function isOwner(userId) {
+      return true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validations for User entity
+    function isValidUser(user, userId) {
+      return user.keys().hasAll(['uid', 'aggressiveness'])
+        && user.keys().size() == 2
+        && user.uid is string
+        && user.uid == userId
+        && user.aggressiveness is string
+        && (user.aggressiveness == 'passive-aggressive' || user.aggressiveness == 'drill-sergeant' || user.aggressiveness == 'existential-threat');
+    }
+
+    // Validations for Task entity
+    function isValidTask(task) {
+      return task.keys().hasAll(['id', 'name', 'priority', 'deadline', 'progress'])
+        && task.keys().size() == 5
+        && task.id is string
+        && task.id.size() <= 128
+        && task.name is string
+        && task.name.size() <= 500
+        && task.priority is string
+        && (task.priority == 'LOW' || task.priority == 'MEDIUM' || task.priority == 'HIGH')
+        && task.deadline is string
+        && task.deadline.size() <= 128
+        && task.progress is int
+        && task.progress >= 0
+        && task.progress <= 100;
+    }
+
+    // Match users
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming(), userId);
+      allow update: if isOwner(userId) && isValidUser(incoming(), userId) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['aggressiveness'])
+      );
+      allow delete: if isOwner(userId);
+
+      // Match user's tasks
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(taskId) && isValidTask(incoming());
+        allow update: if isOwner(userId) && isValidId(taskId) && isValidTask(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasAny(['name', 'priority', 'deadline', 'progress'])
+        );
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+    }
+  }
+}

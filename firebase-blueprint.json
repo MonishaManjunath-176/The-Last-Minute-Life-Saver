@@ -1,0 +1,37 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User profile with preference settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "aggressiveness": { "type": "string", "enum": ["passive-aggressive", "drill-sergeant", "existential-threat"] }
+      },
+      "required": ["uid", "aggressiveness"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A scheduled crisis-sensing task/objective.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "deadline": { "type": "string" },
+        "progress": { "type": "integer" }
+      },
+      "required": ["id", "name", "priority", "deadline", "progress"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User collection"
+    },
+    "users/{userId}/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "User's individual task items"
+    }
+  }
+}
